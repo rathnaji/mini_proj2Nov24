@@ -17,6 +17,7 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 
 
+# Project-level paths (resolved once to keep downstream references simple).
 DATA_PATH = Path(__file__).resolve().parent / "Retail_Transactions_Dataset.csv"
 OUTPUT_DIR = Path(__file__).resolve().parent / "outputs"
 FIGURES_DIR = OUTPUT_DIR / "figures"
@@ -51,6 +52,7 @@ def parse_product_list(value: str) -> List[str]:
 
 def prepare_data(csv_path: Path) -> pd.DataFrame:
     """Load and clean the retail dataset."""
+    # low_memory False avoids dtype fragmentation on large CSVs with mixed strings.
     df = pd.read_csv(csv_path, low_memory=False)
     df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, errors="coerce")
     df = df.dropna(subset=["Date"])
@@ -59,6 +61,7 @@ def prepare_data(csv_path: Path) -> pd.DataFrame:
     for col in numeric_cols:
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
+    # Normalize the TRUE/FALSE flag into actual booleans for easier aggregation.
     df["Discount_Applied"] = (
         df["Discount_Applied"].astype(str).str.upper().map({"TRUE": True, "FALSE": False})
     )
@@ -73,6 +76,7 @@ def prepare_data(csv_path: Path) -> pd.DataFrame:
     df["Product_List"] = df["Product"].apply(parse_product_list)
     df["Product_Count"] = df["Product_List"].apply(len)
 
+    # Calendar components power the seasonal/monthly aggregations and charts.
     df["Year"] = df["Date"].dt.year
     df["Month"] = df["Date"].dt.month
     df["Month_Name"] = df["Date"].dt.strftime("%b")
@@ -281,6 +285,7 @@ def run_analysis() -> None:
     ensure_output_dirs()
     df = prepare_data(DATA_PATH)
 
+    # Expand the per-row product list so counts reflect individual items.
     products_exploded = (
         df.explode("Product_List")["Product_List"]
         .dropna()
@@ -290,6 +295,7 @@ def run_analysis() -> None:
     )
     product_counts = products_exploded.value_counts()
 
+    # Capture each season's most frequent product for quick merchandising insight.
     season_product_top = (
         df.explode("Product_List")
         .dropna(subset=["Product_List"])
